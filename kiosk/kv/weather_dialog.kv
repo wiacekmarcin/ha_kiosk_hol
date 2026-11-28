@@ -182,18 +182,23 @@
                         pos_hint: {"center_y": 0.5}
                     BoxLayout:
                         orientation: "vertical"
-                        padding: [0, 14]
+                        padding: [0, 8]
+                        # długi opis (np. "częściowe zachmurzenie") w dwóch wierszach,
+                        # mniejszą czcionką - zamiast ucinania w środku słowa; etykieta
+                        # zajmuje całą wysokość nad "x minut temu", żeby oba wiersze się zmieściły
                         Label:
                             text: root.condition_text
-                            font_size: "34sp"
+                            font_size: "34sp" if len(self.text) <= 14 else "22sp"
                             text_size: self.size
                             halign: "left"
                             valign: "bottom"
-                            shorten: True
+                            max_lines: 2
                         Label:
                             text: root.updated
                             font_size: "15sp"
                             color: config.COLOR_TEXT_DIM
+                            size_hint_y: None
+                            height: 24
                             text_size: self.size
                             halign: "left"
                             valign: "top"
