@@ -322,7 +322,15 @@
                             color: config.COLOR_TEXT_DIM
                             size_hint_x: None
                             width: 44
-                        Widget:
+                        # energia gniazdka ładowarki (encja z Kiosk Center)
+                        Label:
+                            text: app.tablet_charge_energy
+                            font_size: "12sp"
+                            color: config.COLOR_SUN_ICON
+                            text_size: self.size
+                            halign: "left"
+                            valign: "middle"
+                            shorten: True
                 # sam czas - data jest na kartce z kalendarza
                 Label:
                     text: root.time_text

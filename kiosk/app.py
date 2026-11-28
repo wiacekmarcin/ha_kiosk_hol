@@ -62,6 +62,7 @@ class KioskApp(App):
     tablet_battery_color = ListProperty(list(config.COLOR_TEXT_DIM))
     tablet_charging = BooleanProperty(False)            # tablet podłączony do ładowania
     tablet_charge_power = StringProperty("")             # moc gniazdka ładowarki, np. "7 W"
+    tablet_charge_energy = StringProperty("")            # energia gniazdka, np. "1,234 kWh"
     voice_last = StringProperty("")                      # ostatnia odebrana wiadomość głosowa
     app_version = StringProperty("")                    # versionName z APK (nad baterią)
     _last_battery = None                                # ostatni stan baterii wysłany do HA
@@ -212,6 +213,9 @@ class KioskApp(App):
         # wiadomości głosowe: nazwa tabletu z settings.json (tablet_name), domyślnie "Hol"
         self.voice = voice.VoiceLink(settings, settings.get("tablet_name", "Hol"),
                                      voice.cache_dir(), self._on_voice_message)
+        # moc i energia ładowarki przychodzą z Kiosk Center po TCP (ramka charger)
+        self.voice.center.on("charger", self._on_center_charger)
+        self.voice.center.on("disconnected", self._on_center_charger)
         self.voice.start()
         provider.center = self.voice.center     # dane ekranów z Kiosk Center, gdy połączony
 
@@ -366,12 +370,22 @@ class KioskApp(App):
         if sync and getattr(self, "tablet_sync", None):
             self.tablet_sync.push(kind, value)
 
+    def _on_center_charger(self, header, _data):
+        """Ramka "charger" z Kiosk Center: moc (W) i energia ładowania (kWh) z encji
+        ustawionych dla tego tabletu w panelu centrum; null = brak encji albo wartości.
+        Ramka "disconnected" (zerwane łącze z centrum) czyści oba napisy."""
+        power = header.get("power")
+        energy = header.get("energy")
+        self.tablet_charge_power = (f"{round(power)} W"
+                                    if isinstance(power, (int, float)) and power >= 0.5 else "")
+        if isinstance(energy, (int, float)) and energy >= 0:
+            digits = 1 if energy >= 100 else 2 if energy >= 10 else 3
+            self.tablet_charge_energy = f"{energy:.{digits}f} kWh".replace(".", ",")
+        else:
+            self.tablet_charge_energy = ""
+
     def _on_tablet_remote(self, kind: str, value):
         """Pomocnik zmieniony w HA (dashboard, automatyzacja) -> tablet."""
-        if kind == "charger_power":         # odczyt co cykl - bez logowania
-            self.tablet_charge_power = (f"{round(value)} W" if value is not None and value >= 0.5
-                                        else "")
-            return
         Logger.info(f"HA: tablet {kind} = {value}")
         if kind == "auto_brightness":
             self.set_auto_brightness(value, sync=False)

@@ -92,7 +92,7 @@ i po przycisku Home.
 | `input_number.tablet_kiosk_jasnosc` | w obie strony | jasność ekranu 0-100 % |
 | `input_number.tablet_kiosk_glosnosc` | w obie strony | głośność 0-100 % |
 | `input_boolean.tablet_kiosk_jasnosc_auto` | w obie strony | automatyczna jasność |
-| `sensor.charger_2_power` | HA do tabletu | moc gniazdka "Ładowarka do telefonu 2" przy zegarze |
+| encje "Moc ładowarki" i "Energia ładowarki" tabletu w Kiosk Center | centrum do tabletu (TCP, ramka `charger`) | moc (W) obok błyskawicy i energia ładowania (kWh) obok procentu baterii przy zegarze; od 0.37 |
 
 Identyfikatory można zmienić w `settings.json` w sekcji `entities.tablet`.
 

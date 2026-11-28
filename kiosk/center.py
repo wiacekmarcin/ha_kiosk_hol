@@ -233,6 +233,8 @@ class CenterLink:
                 pass
         if was:
             Logger.info("Centrum: rozłączono")
+            # obsługa w wątku interfejsu, np. czyszczenie danych przysłanych przez centrum
+            self._dispatch({"type": "disconnected"}, None)
 
 
 def _model() -> str:
