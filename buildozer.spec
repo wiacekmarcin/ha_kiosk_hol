@@ -2,7 +2,7 @@
 title = HA Kiosk
 package.name = hakiosk
 package.domain = pl.mieszkanie
-version = 0.39
+version = 0.40
 
 source.dir = .
 # ogg: nagrania pełnych godzin (assets/sounds)
@@ -40,6 +40,14 @@ android.wakelock = True
 android.manifest.launch_mode = singleTask
 # aplikacja jako ekran główny (launcher): start po włączeniu tabletu i po przycisku Home
 android.home_app = True
+# tryb kiosku (blokada lock task) na tabletach, gdzie aplikacja jest właścicielem urządzenia:
+#   adb shell dpm set-device-owner pl.mieszkanie.hakiosk/.AdminReceiver
+# bez właściciela urządzenia (hol, kuchnia, sypialnia) aplikacja działa jak dotąd
+android.add_src = android_src
+android.add_resources = android_res/device_admin.xml:xml/device_admin.xml
+# receiver administratora urządzenia wstrzyknięty przez uses_library (buildozer nie ma
+# osobnej opcji na receiver w manifeście)
+android.uses_library = kiosk.admin.start" android:required="false" /><receiver android:name="pl.mieszkanie.hakiosk.AdminReceiver" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true"><meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" /><intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter></receiver><uses-library android:required="false" android:name="kiosk.admin.end
 # wersja wydaniowa jako APK (domyślnie buildozer robi AAB dla Sklepu Play)
 android.release_artifact = apk
 

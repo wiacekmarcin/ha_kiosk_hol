@@ -19,7 +19,7 @@ from kiosk.ha.settings import (load_local, load_raw_settings, local_path, save_c
                                settings_path)
 from kiosk.widgets.confirm_dialog import ConfirmDialog
 from kiosk.widgets.qr_scanner import QRScannerDialog
-from kiosk import device
+from kiosk import device, kiosklock
 
 
 # wybór czasu wygaszania przyciskami -/+ (0 = nigdy)
@@ -216,6 +216,16 @@ class SettingsScreen(Screen):
             device.open_developer_settings()
 
     def close_app(self):
+        if kiosklock.active():
+            # tablet w trybie kiosku (aplikacja jest właścicielem urządzenia): wyjście
+            # zdejmuje blokadę i otwiera zwykły ekran główny; powrót do aplikacji ją przywraca
+            ConfirmDialog(
+                title="Wyjść z trybu kiosku?",
+                message="Blokada ekranu zostanie zdjęta i otworzy się zwykły ekran główny tabletu. "
+                        "Po powrocie do HA Kiosk blokada włączy się ponownie.",
+                confirm_text="Wyjdź",
+                action=kiosklock.leave).open()
+            return
         ConfirmDialog(
             title="Zamknąć aplikację?",
             message="Aplikacja zostanie zakończona. HA Kiosk jest ekranem głównym tabletu - "

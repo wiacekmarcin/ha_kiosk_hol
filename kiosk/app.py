@@ -13,7 +13,7 @@ from kivy.uix.screenmanager import FadeTransition, ScreenManager
 
 from datetime import date, timedelta
 
-from kiosk import config, device, icons, network, ntp
+from kiosk import config, device, icons, kiosklock, network, ntp
 from kiosk.chime import HourChime
 from kiosk import voice
 from kiosk.widgets.voice_dialog import VoiceDialog
@@ -482,6 +482,12 @@ class KioskApp(App):
             keep_screen_on()
         except Exception as e:      # noqa: BLE001
             Logger.warning(f"Android: nie udało się wyłączyć wygaszania ekranu: {e}")
+        # tryb kiosku: ciche przypięcie - tylko gdy aplikacja jest właścicielem urządzenia
+        kiosklock.lock()
+
+    def on_resume(self):
+        """Powrót do aplikacji (np. po wyjściu przez Ustawienia) - blokada wraca po chwili."""
+        kiosklock.relock_later()
 
     # przyciski tabletu: 27 - Wstecz (Esc na PC), 319 i 1073741942 - Menu (Kivy / SDL)
     HARDWARE_KEYS = {27, 319, 1073741942}
