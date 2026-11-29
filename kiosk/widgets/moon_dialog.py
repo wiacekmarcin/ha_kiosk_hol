@@ -12,7 +12,7 @@ from kivy.graphics import Color, Ellipse, Line, Mesh
 from kivy.properties import NumericProperty, StringProperty
 from kivy.uix.widget import Widget
 
-from kiosk import calendars, moon, pl, sun_year
+from kiosk import calendars, moon, ntp, pl, sun_year
 from kiosk.ui import make
 from kiosk.widgets.dialog import KioskDialog
 
@@ -80,13 +80,13 @@ class MoonDialog(KioskDialog):
     def __init__(self, location: dict = None, **kwargs):
         super().__init__(**kwargs)
         self.location = location or sun_year.DEFAULT_LOCATION
-        today = date.today()
+        today = ntp.today()
         self.year, self.month = today.year, today.month
         self._last_shift = 0.0
         Clock.schedule_once(lambda _dt: self._load(), 0.05)
 
     def _load(self):
-        now = datetime.now()
+        now = ntp.now()
         info = moon.phase_info(now)
         self.phase = info["phase"]
         self.phase_name = info["name"]
@@ -133,7 +133,7 @@ class MoonDialog(KioskDialog):
         grid.clear_widgets()
         for _ in range(first.weekday()):
             grid.add_widget(Widget())
-        today = date.today()
+        today = ntp.today()
         for d, info in moon.month_phases(self.year, self.month):
             grid.add_widget(make("MoonDayCell", number=str(d.day), phase=info["phase"],
                                  today=(d == today), main=main.get(d, ""),

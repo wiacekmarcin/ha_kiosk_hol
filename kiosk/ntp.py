@@ -5,7 +5,7 @@ import socket
 import struct
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime
 
 DEFAULT_SERVER = "pool.ntp.org"
 NTP_EPOCH = 2_208_988_800
@@ -125,6 +125,12 @@ _clock = NtpClock()
 
 def now() -> datetime:
     return _clock.now()
+
+
+def today() -> date:
+    """Dzisiejsza data według zegara z poprawką NTP - tego samego co zegar na ekranie.
+    Zegar systemowy tabletu może się spóźniać i o północy dawać jeszcze wczorajszą datę."""
+    return _clock.now().date()
 
 
 def set_server(server: str) -> bool:

@@ -12,7 +12,7 @@ from kivy.metrics import dp
 from kivy.properties import ListProperty, NumericProperty, ObjectProperty, StringProperty
 from kivy.uix.widget import Widget
 
-from kiosk import config, pl, sun_year
+from kiosk import config, ntp, pl, sun_year
 from kiosk.widgets.dialog import KioskDialog
 from kiosk.widgets.line_chart import text_texture
 
@@ -211,7 +211,7 @@ class SunDialog(KioskDialog):
         Clock.schedule_once(lambda _dt: self._compute(), 0.05)
 
     def _compute(self):
-        today = date.today()
+        today = ntp.today()
         loc = self.location
         s = sun_year.summary(today, loc["latitude"], loc["longitude"], loc.get("elevation", 0))
         now, longest, shortest = s["today"], s["longest"], s["shortest"]

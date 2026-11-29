@@ -15,7 +15,7 @@ from kivy.clock import Clock
 from kivy.properties import (BooleanProperty, ListProperty, NumericProperty, ObjectProperty,
                              StringProperty)
 
-from kiosk import calendars, pl
+from kiosk import calendars, ntp, pl
 from kiosk.ui import make
 from kiosk.widgets.dialog import KioskDialog
 
@@ -39,7 +39,7 @@ class MonthDialog(KioskDialog):
 
     def __init__(self, day: date = None, **kwargs):
         super().__init__(**kwargs)
-        day = day or date.today()
+        day = day or ntp.today()
         self.year, self.month = day.year, day.month
         self._events = []
         Clock.schedule_once(lambda _dt: self._load(), 0.05)
@@ -65,7 +65,7 @@ class MonthDialog(KioskDialog):
         self._load()
 
     def this_month(self):
-        today = date.today()
+        today = ntp.today()
         self.year, self.month = today.year, today.month
         self._load()
 
@@ -90,7 +90,7 @@ class MonthDialog(KioskDialog):
     def _render(self, days, events):
         grid = self.ids.grid
         grid.clear_widgets()
-        today = date.today()
+        today = ntp.today()
         for d in days:
             day_events = calendars.events_on(events, d)
             holiday = any(calendars.is_holiday_calendar(e.get("calendar", "")) for e in day_events)
@@ -123,7 +123,7 @@ class EventsDialog(KioskDialog):
 
     def __init__(self, start_day: date = None, days: int = EVENTS_DAYS, events=None, **kwargs):
         super().__init__(**kwargs)
-        self.start_day = start_day or date.today()
+        self.start_day = start_day or ntp.today()
         self.days = days
         self._preloaded = events
         Clock.schedule_once(lambda _dt: self._load(), 0.05)
@@ -163,7 +163,7 @@ class EventsDialog(KioskDialog):
             if not day_events:
                 continue
             box.add_widget(make("EventsDayHeader", text=pl.long_date(day).capitalize(),
-                                today=(day == date.today())))
+                                today=(day == ntp.today())))
             for ev in day_events:
                 kind, icon, color = calendars.style(ev.get("calendar", ""))
                 box.add_widget(make(
@@ -200,8 +200,8 @@ class EventFormDialog(KioskDialog):
         super().__init__(**kwargs)
         self._auto_close = Clock.create_trigger(lambda _dt: self.dismiss(), FORM_AUTO_CLOSE)
         self.on_saved = on_saved
-        self.day = day or date.today()
-        now = datetime.now()
+        self.day = day or ntp.today()
+        now = ntp.now()
         if self.day == now.date():                # dziś: najbliższy pełny kwadrans + 1 h
             self.start_min = min(23 * 60, (now.hour * 60 + now.minute) // TIME_STEP * TIME_STEP
                                  + TIME_STEP)

@@ -453,11 +453,11 @@ class KioskApp(App):
 
     def prefetch_kartka(self):
         """Bez zapytań, gdy kartki są już w cache."""
-        today = date.today()
+        today = ntp.today()
         self.kalbi.prefetch([today, today + timedelta(days=1)])
 
     def open_kartka(self):
-        self.kartka_screen.show(date.today())
+        self.kartka_screen.show(ntp.today())
         self.go_to("kartka")
 
     @property

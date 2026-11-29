@@ -59,7 +59,7 @@ def daily_precipitation(forecast: list, hourly: list, now: datetime = None) -> d
     -> suma z godzin. W przeciwnym razie (dni poza 48 h, niepełne pojutrze)
     -> suma dzienna z prognozy dziennej HA.
     """
-    now = now or datetime.now()
+    now = now or ntp.now()
     by_day = defaultdict(list)
     for h in hourly:
         by_day[h["datetime"].date()].append(h)
@@ -242,7 +242,7 @@ class StartScreen(Screen):
     def _update_astro(self):
         """Kartka: wschód i zachód słońca oraz Księżyca dziś, faza Księżyca."""
         loc = self.location or sun_year.DEFAULT_LOCATION
-        today = date.today()
+        today = ntp.today()
         sun = sun_year.sun_day(today, loc["latitude"], loc["longitude"], loc.get("elevation", 0))
         self.kartka_sunrise = sun["rise"].strftime("%H:%M") if sun["rise"] else "--:--"
         self.kartka_sunset = sun["set"].strftime("%H:%M") if sun["set"] else "--:--"
@@ -250,7 +250,7 @@ class StartScreen(Screen):
         rs = moon.rise_set(today, loc["latitude"], loc["longitude"])
         self.kartka_moonrise = rs["rise"].strftime("%H:%M") if rs["rise"] else "--:--"
         self.kartka_moonset = rs["set"].strftime("%H:%M") if rs["set"] else "--:--"
-        info = moon.phase_info()
+        info = moon.phase_info(ntp.now())
         self.kartka_moon_phase = info["phase"]
         self.kartka_moon_name = info["name"].lower()
 
@@ -267,7 +267,7 @@ class StartScreen(Screen):
         self._update_astro()
         from kivy.app import App
         app = App.get_running_app()
-        today = date.today()
+        today = ntp.today()
         day_events = calendars.events_on(self.events, today)
         holidays = [e for e in day_events if calendars.is_holiday_calendar(e.get("calendar", ""))]
         others = [e for e in day_events if e not in holidays
@@ -361,7 +361,7 @@ class StartScreen(Screen):
     def _render_calendar(self):
         if "calendar_list" not in self.ids:
             return
-        start = date.today() + timedelta(weeks=self.week_offset)
+        start = ntp.today() + timedelta(weeks=self.week_offset)
         end = start + timedelta(days=6)
         self.calendar_title = pl.date_range(start, end)
 

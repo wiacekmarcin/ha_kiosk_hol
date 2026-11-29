@@ -6,7 +6,7 @@ from kivy.clock import Clock
 from kivy.properties import BooleanProperty, ObjectProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 
-from kiosk import kalbi, pl
+from kiosk import kalbi, ntp, pl
 
 IDLE_RETURN_SECONDS = 120     # powrót do ekranu startowego po 2 min bez dotyku
 
@@ -72,12 +72,12 @@ class KartkaScreen(Screen):
         self.show(self.day + timedelta(days=1))
 
     def today(self):
-        self.show(date.today())
+        self.show(ntp.today())
 
     # --- dane -----------------------------------------------------------------------
     def show(self, day: date):
         self.day = day
-        self.is_today = day == date.today()
+        self.is_today = day == ntp.today()
         self.is_sunday = day.weekday() == 6
         self.prev_text = self._short(day - timedelta(days=1))
         self.next_text = self._short(day + timedelta(days=1))
