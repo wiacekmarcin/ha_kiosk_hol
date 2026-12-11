@@ -48,6 +48,8 @@ TEXT_ENTITY = "input_text.kiosk_komunikat"      # komunikat tekstowy z HA (scrip
 TTS_ENGINE = "tts.home_assistant_cloud"         # Nabu Casa - polski głos
 TTS_LANGUAGE = "pl-PL"
 INTRO = Path(__file__).resolve().parent.parent / "assets" / "sounds" / "message_intro.ogg"
+# sam gong przed wiadomością (pierwsze 2,6 s z message_intro.ogg, bez "Nowa wiadomość głosowa")
+GONG = Path(__file__).resolve().parent.parent / "assets" / "sounds" / "message_gong.ogg"
 STREAM_MUSIC = 3
 CENTER_TAG = "_centrum"             # pliki z centrum: już odszumione i wyrównane, bez wzmacniacza
 MIME = {".m4a": "audio/mp4", ".ogg": "audio/ogg"}
@@ -276,8 +278,15 @@ class Player:
         return self._sound.length or 0
 
     def _set_boost(self, enabled: bool):
-        """LoudnessEnhancer na sesji audio odtwarzacza (jeden obiekt, stale włączony)."""
+        """LoudnessEnhancer na sesji audio odtwarzacza (jeden obiekt, stale włączony).
+        Android 7 (tablet w holu): efekt podpięty do odtwarzacza wycisza każdy kolejny
+        plik po reset(), więc słychać tylko pierwszy dźwięk (zapowiedź). Na Androidzie
+        starszym niż 8 bez wzmacniacza - głośność wyrównuje Kiosk Center."""
         if self._enhancer is False:
+            return
+        if self._enhancer is None and android_sdk() < 26:
+            Logger.info("Głos: Android < 8 - bez wzmacniacza głośności")
+            self._enhancer = False
             return
         try:
             if self._enhancer is None:

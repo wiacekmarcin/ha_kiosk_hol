@@ -513,11 +513,12 @@ class KioskApp(App):
 
     # --- wiadomości głosowe między tabletami (przez HA) ----------------------------
     def _on_voice_message(self, info, path):
-        """Nowa wiadomość od innego tabletu: zapowiedź (gong + głos) i nagranie."""
+        """Nowa wiadomość od innego tabletu albo komunikat: gong i nagranie, bez głosu
+        "Nowa wiadomość głosowa" z dawnej zapowiedzi."""
         dur = info.get("duration")
         self.voice_last = (f"od: {info.get('from', '?')}, {info.get('time', '')}"
                            + (f", {dur:.0f} s" if isinstance(dur, (int, float)) else ""))
-        self.voice_player.play([voice.INTRO, path])
+        self.voice_player.play([voice.GONG, path])
 
     def go_to(self, screen_name: str):
         self.sm.current = screen_name
