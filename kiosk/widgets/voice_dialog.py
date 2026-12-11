@@ -76,9 +76,10 @@ class TalkMixin:
             return
         if not self.can_record or self.recording:
             return
-        path = str(Path(voice.cache_dir()) / "nagranie.m4a")
+        path = str(Path(voice.cache_dir()) / "nagranie.m4a")   # rozszerzenie ustawia Recorder
         try:
-            app.voice_recorder.start(path)
+            # bez centrum nagranie idzie przez HA bez obróbki - tylko format dla każdego tabletu
+            app.voice_recorder.start(path, compatible=not app.voice.center.connected)
         except Exception as e:          # noqa: BLE001
             self.status = f"Nie udało się włączyć mikrofonu: {e}"
             return
