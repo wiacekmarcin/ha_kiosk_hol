@@ -86,9 +86,14 @@ class HAProvider:
 
     # --- sekcje -----------------------------------------------------------------
     def _sensors(self):
+        """Kafelki strony startowej. Brak jednej encji w HA (np. po zmianie nazwy) daje tylko
+        pusty kafelek albo brak wilgotności, a nie znikanie wszystkich kafelków. Zerwane
+        połączenie z HA nadal przerywa całą sekcję, żeby zostały ostatnie dobre wartości."""
         result = []
         for cfg in self.entities.get("sensors", []):
-            st = self.client.state(cfg["entity_id"])
+            st = self._state_or_none(cfg["entity_id"])
+            if st is None:
+                st = {"state": None, "attributes": {}}
             attrs = st.get("attributes", {})
             result.append({
                 "entity_id": cfg["entity_id"],
@@ -105,9 +110,22 @@ class HAProvider:
         """Opcjonalna wilgotność do kafelka: {"entity_id", "value", "unit"} albo None."""
         if not entity_id:
             return None
-        st = self.client.state(entity_id)
+        st = self._state_or_none(entity_id)
+        if st is None:
+            return None
         return {"entity_id": entity_id, "value": to_float(st["state"]),
                 "unit": st.get("attributes", {}).get("unit_of_measurement", "%")}
+
+    def _state_or_none(self, entity_id):
+        """Stan encji albo None, gdy HA odpowiada, że jej nie ma (HTTP 404).
+        Inne błędy (brak sieci, 401) idą dalej i przerywają sekcję."""
+        try:
+            return self.client.state(entity_id)
+        except HAError as e:
+            if "HTTP 404" not in str(e):
+                raise
+            Logger.warning(f"HA: encja {entity_id} nie istnieje - sprawdź settings.json")
+            return None
 
     def _weather(self):
         eid = self.entities.get("weather")

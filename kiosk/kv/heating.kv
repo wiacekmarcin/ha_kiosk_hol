@@ -20,21 +20,23 @@
     current: "—"
     target: "—"
     target_value: 0.0
+    device_target: ""
     step: 0.5
     min_temp: 5.0
     max_temp: 30.0
     mode: ""
     heating: False
+    stale: False          # głowica bez kontaktu ponad 30 min - czerwona ramka i "Niedostępna"
     info: ""
     orientation: "vertical"
-    padding: [16, 12, 16, 14]
+    padding: [10, 12, 10, 14]
     spacing: 2
     canvas.after:
         Color:
-            rgba: config.COLOR_HEAT if self.heating else (0, 0, 0, 0)
+            rgba: config.COLOR_ERROR if self.stale else (config.COLOR_HEAT if self.heating else (0, 0, 0, 0))
         Line:
             rounded_rectangle: (self.x + 1, self.y + 1, self.width - 2, self.height - 2, config.CARD_RADIUS)
-            width: 1.6
+            width: 2 if self.stale else 1.6
     BoxLayout:
         size_hint_y: None
         height: 34
@@ -67,21 +69,25 @@
         height: 66
         padding: [0, 6]
         opacity: 0.35 if root.mode in ("off", "unavailable", "") else 1
+        # przyciski mniejsze niż domyślne 54 px, żeby przy 6 kartach nie nachodziły na temperaturę
         RoundIconButton:
             id: minus
             icon: "minus"
+            size: 44, 44
             pos_hint: {"center_y": 0.5}
         Label:
             text: root.target + "°"
-            font_size: "30sp"
+            font_size: "26sp"
             bold: True
             color: config.COLOR_ACCENT
         RoundIconButton:
             id: plus
             icon: "plus"
+            size: 44, 44
             pos_hint: {"center_y": 0.5}
     Label:
-        text: "zadana"
+        # temperatura zadana termostatu i, gdy znana, ta ustawiona w głowicy (TRV)
+        text: "zadana" + ("  ·  głowica " + root.device_target if root.device_target else "")
         font_size: "13sp"
         color: config.COLOR_TEXT_DIM
         size_hint_y: None
@@ -105,20 +111,20 @@
         spacing: 8
         canvas.before:
             Color:
-                rgba: config.COLOR_ACCENT_SOFT if root.mode == "heat" else config.COLOR_BG
+                rgba: (0.36, 0.12, 0.12, 1) if root.stale else (config.COLOR_ACCENT_SOFT if root.mode == "heat" else config.COLOR_BG)
             RoundedRectangle:
                 pos: self.pos
                 size: self.size
                 radius: [23]
         Icon:
-            icon: "power"
+            icon: "alert-circle" if root.stale else "power"
             font_size: "22sp"
-            color: config.COLOR_ACCENT if root.mode == "heat" else config.COLOR_TEXT_DIM
+            color: config.COLOR_ERROR if root.stale else (config.COLOR_ACCENT if root.mode == "heat" else config.COLOR_TEXT_DIM)
             pos_hint: {"center_y": 0.5}
         Label:
-            text: "Włączony" if root.mode == "heat" else ("Wyłączony" if root.mode == "off" else (root.mode or "—"))
+            text: "Niedostępna" if root.stale else ("Włączony" if root.mode == "heat" else ("Wyłączony" if root.mode == "off" else (root.mode or "—")))
             font_size: "17sp"
-            color: config.COLOR_TEXT if root.mode == "heat" else config.COLOR_TEXT_DIM
+            color: config.COLOR_ERROR if root.stale else (config.COLOR_TEXT if root.mode == "heat" else config.COLOR_TEXT_DIM)
             text_size: self.size
             halign: "left"
             valign: "middle"
@@ -203,36 +209,60 @@
             height: 340
             spacing: 12
 
-        Card:
-            orientation: "vertical"
-            padding: [20, 12, 20, 16]
-            spacing: 10
-            BoxLayout:
-                size_hint_y: None
-                height: 36
+        # dolny rząd: ogrzewanie podłogowe i obok karta "Na skróty" (ukryta, gdy brak przycisków)
+        BoxLayout:
+            spacing: 12
+            Card:
+                orientation: "vertical"
+                padding: [20, 12, 20, 16]
+                spacing: 10
+                BoxLayout:
+                    size_hint_y: None
+                    height: 36
+                    Label:
+                        text: "Ogrzewanie podłogowe"
+                        font_size: "24sp"
+                        text_size: self.size
+                        halign: "left"
+                        valign: "middle"
+                    Label:
+                        text: root.timer_text
+                        font_size: "16sp"
+                        color: config.COLOR_TEXT_DIM
+                        text_size: self.size
+                        halign: "right"
+                        valign: "middle"
+                GridLayout:
+                    id: zones
+                    cols: 7
+                    spacing: 10
+                BoxLayout:
+                    size_hint_y: None
+                    height: 104
+                    spacing: 10
+                    SwitchTile:
+                        id: main_switch
+                    SwitchTile:
+                        id: pump_switch
+                        readonly: True
+            Card:
+                orientation: "vertical"
+                padding: [16, 12, 16, 16]
+                spacing: 10
+                size_hint_x: 0.26 if root.has_shortcuts else None
+                width: 0
+                opacity: 1 if root.has_shortcuts else 0
+                disabled: not root.has_shortcuts
                 Label:
-                    text: "Ogrzewanie podłogowe"
+                    text: "Na skróty"
                     font_size: "24sp"
+                    size_hint_y: None
+                    height: 36
                     text_size: self.size
                     halign: "left"
                     valign: "middle"
-                Label:
-                    text: root.timer_text
-                    font_size: "16sp"
-                    color: config.COLOR_TEXT_DIM
-                    text_size: self.size
-                    halign: "right"
-                    valign: "middle"
-            GridLayout:
-                id: zones
-                cols: 7
-                spacing: 10
-            BoxLayout:
-                size_hint_y: None
-                height: 104
-                spacing: 10
-                SwitchTile:
-                    id: main_switch
-                SwitchTile:
-                    id: pump_switch
-                    readonly: True
+                GridLayout:
+                    id: shortcuts
+                    cols: 1
+                    spacing: 10
+

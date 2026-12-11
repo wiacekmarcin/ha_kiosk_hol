@@ -128,25 +128,64 @@
       "thermostats": [
         {
           "entity_id": "climate.pokoj_dzieci_grzejnik",
-          "name": "Dzieci"
+          "name": "Dzieci",
+          "last_active": "sensor.dzieci_grzejnik_ostatnia_aktywnosc"
         },
         {
           "entity_id": "climate.sypialnia",
-          "name": "Sypialnia"
+          "name": "Sypialnia",
+          "last_active": "sensor.sypialnia_grzejnik_ostatnia_aktywnosc"
         },
         {
-          "entity_id": "climate.pracownia_grzejnik",
-          "name": "Pracownia"
+          "entity_id": "climate.pracownia_pracownia_grzejnik",
+          "name": "Pracownia",
+          "last_active": "sensor.pracownia_grzejnik_ostatnia_aktywnosc"
         },
         {
-          "entity_id": "climate.salon_salon_grzej_salon_salon_grzej_climate",
+          "entity_id": "climate.salon_grzejnik",
           "name": "Salon",
+          "last_active": "sensor.salon_grzejnik_ostatnia_aktywnosc",
           "temperature_sensor": "sensor.tih_z_salon_temperature"
         },
         {
-          "entity_id": "climate.jadalnia_jadalnia_grzej_jadalnia_jadalnia_grzej_climate",
+          "entity_id": "climate.jadalnia_grzejnik",
           "name": "Jadalnia",
+          "last_active": "sensor.jadalnia_grzejnik_ostatnia_aktywnosc",
           "temperature_sensor": "sensor.tih_z_kitchen_temperature"
+        },
+        {
+          "entity_id": "climate.lazienka_grzejnik1",
+          "name": "Łazienka",
+          "last_active": "sensor.lazienka_grzejnik1_ostatnia_aktywnosc",
+          "temperature_sensor": "sensor.tih_lazienka_temperature"
+        }
+      ],
+      "shortcuts": [
+        {
+          "name": "Ręczniki",
+          "icon": "radiator",
+          "service": "script.turn_on",
+          "entity_id": "script.reczniki",
+          "state": "timer.reczniki",
+          "sub_off": "3 h na 28°"
+        },
+        {
+          "name": "Dom",
+          "icon": "home",
+          "service": "input_boolean.toggle",
+          "entity_id": "input_boolean.dom",
+          "state": "input_boolean.dom",
+          "sub_on": "w domu",
+          "sub_off": "poza domem"
+        },
+        {
+          "name": "Sen",
+          "icon": "weather-night",
+          "service": "input_boolean.toggle",
+          "entity_id": "input_boolean.sen",
+          "state": "input_boolean.sen",
+          "sub_on": "włączona",
+          "sub_off": "wyłączona"
         }
       ],
       "floor": {
