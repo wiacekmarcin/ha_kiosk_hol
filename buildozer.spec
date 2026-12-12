@@ -2,7 +2,7 @@
 title = HA Kiosk
 package.name = hakiosk
 package.domain = pl.mieszkanie
-version = 0.46
+version = 0.48
 
 source.dir = .
 # ogg: nagrania pełnych godzin (assets/sounds)
@@ -22,7 +22,7 @@ fullscreen = 1
 # --- Android ---
 # WRITE_SECURE_SETTINGS (Android i LineageOS): przycisk "Włącz ADB przez sieć" w Ustawieniach;
 # nadawane raz przez ADB: pm grant pl.mieszkanie.hakiosk <uprawnienie>
-android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, WAKE_LOCK, CAMERA, RECORD_AUDIO, WRITE_SECURE_SETTINGS, cyanogenmod.permission.WRITE_SECURE_SETTINGS
+android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, WAKE_LOCK, CAMERA, RECORD_AUDIO, WRITE_SECURE_SETTINGS, cyanogenmod.permission.WRITE_SECURE_SETTINGS
 # Android 7.1 = API 25; minimalne API 21, docelowe 33
 android.api = 33
 android.minapi = 21
@@ -43,7 +43,7 @@ android.home_app = True
 # tryb kiosku (blokada lock task) na tabletach, gdzie aplikacja jest właścicielem urządzenia:
 #   adb shell dpm set-device-owner pl.mieszkanie.hakiosk/.AdminReceiver
 # bez właściciela urządzenia (hol, kuchnia, sypialnia) aplikacja działa jak dotąd
-android.add_src = android_src
+android.add_src = android_src, kiosk/java
 android.add_resources = android_res/device_admin.xml:xml/device_admin.xml
 # receiver administratora urządzenia wstrzyknięty przez uses_library (buildozer nie ma
 # osobnej opcji na receiver w manifeście)

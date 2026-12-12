@@ -27,6 +27,7 @@ from kiosk.screens.battery import COLORS as BATTERY_COLORS, BatteryScreen, overa
 from kiosk.screens.energy import EnergyScreen
 from kiosk.screens.heating import HeatingScreen
 from kiosk.screens.switches import SwitchesScreen
+from kiosk.screencast import CastScreen
 from kiosk.screens.kartka import KartkaScreen
 from kiosk.screens.settings import SettingsScreen
 from kiosk.screens.start import StartScreen
@@ -96,6 +97,7 @@ class KioskApp(App):
         sm.add_widget(self.battery_screen)
         self.switches_screen = SwitchesScreen(name="switches")
         sm.add_widget(self.switches_screen)
+        sm.add_widget(CastScreen(name="cast"))      # odbiór obrazu z telefonu
         self.sm = sm
 
         # ekrany po lewej, boczne menu z ikonami po prawej

@@ -119,6 +119,7 @@ _CODES = {
     "toggle-switch-off": 0xF0522,
     "motion-sensor": 0xF0D91,
     "monitor": 0xF0379,
+    "cast": 0xF0118,                    # odbiór obrazu z telefonu
     "wifi": 0xF05A9,
     "wifi-off": 0xF05AA,
     "wifi-strength-outline": 0xF092F,

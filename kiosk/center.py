@@ -5,6 +5,11 @@ odpowiada portem TCP; albo adres z ustawień ("center": "adres[:port]").
 Ramki: linia JSON (nagłówek) i - gdy nagłówek ma "size" - tyle bajtów danych (nagranie).
 Opis protokołu: ha_kiosk_center/kiosk_center/center/protocol.py.
 
+Zastępczy serwer gier w telefonie (aplikacja "Ekran na tablety") odpowiada na to samo
+rozgłoszenie z polem "backup": true. Tablet łączy się z nim tylko wtedy, gdy Kiosk Center
+się nie odzywa: online - jest jakiś serwer (gry), connected - jest Kiosk Center (wiadomości,
+status, dane ekranów). Przy serwerze zastępczym Kiosk Center jest szukany co MAIN_SECONDS s.
+
 Wątki: odbiór (połączenie, odczyt ramek) i zapis (kolejka ramek) - wątek interfejsu nigdy
 nie czeka na sieć. Obsługa ramek (on(typ, fn)) i odpowiedzi (request) w wątku interfejsu.
 Status tabletu (bateria, ładowanie) co STATUS_SECONDS s z wątku interfejsu (pyjnius).
@@ -22,6 +27,7 @@ DISCOVERY_PORT = 47701
 TCP_PORT = 47700
 STATUS_SECONDS = 30
 PING_SECONDS = 45
+MAIN_SECONDS = 60
 MAX_HEADER = 256 * 1024
 
 
@@ -32,13 +38,18 @@ class CenterLink:
         self.formats = list(formats)
         self.address = (settings or {}).get("center", "")   # "adres[:port]" albo odnajdywanie
         self.tablet = {}                # konfiguracja z centrum (welcome / config)
-        self.connected = False
+        self.connected = False          # Kiosk Center
+        self.online = False             # Kiosk Center albo serwer zastępczy
+        self.backup = False
+        self.game_busy = lambda: False  # trwa partia - bez przełączania serwera (GameNet)
         self._handlers: dict[str, list] = {}
         self._replies: dict[int, object] = {}
         self._req = 0
         self._sock = None
         self._out = queue.Queue()
         self._stop = threading.Event()
+        self._wake = threading.Event()  # szukaj serwera od razu
+        self._skip_address = False      # stały adres nie odpowiedział - raz przez rozgłoszenie
         self._status_ev = None
 
     # --- API -------------------------------------------------------------------------------
@@ -53,6 +64,7 @@ class CenterLink:
 
     def stop(self):
         self._stop.set()
+        self._wake.set()
         if self._status_ev:
             self._status_ev.cancel()
         self._close()
@@ -63,6 +75,18 @@ class CenterLink:
             return False
         self._out.put((header, data))
         return True
+
+    def send_game(self, header: dict) -> bool:
+        """Ramka gry: także przez serwer zastępczy."""
+        if not self.online:
+            return False
+        self._out.put((header, None))
+        return True
+
+    def wake(self):
+        """Brak serwera: kolejna próba od razu, bez czekania na swoją kolej."""
+        if not self.online:
+            self._wake.set()
 
     def request(self, header: dict, data: bytes | None, callback, timeout=60) -> bool:
         """Ramka z numerem req; callback(odpowiedź | None) w wątku interfejsu
@@ -95,41 +119,62 @@ class CenterLink:
             Logger.debug(f"Centrum: status: {e}")
 
     # --- wątki ------------------------------------------------------------------------------
-    def _discover(self):
-        if self.address:
+    def _discover(self, main_only=False):
+        """(adres, port, zastępczy?) serwera albo None; Kiosk Center przed zastępczym."""
+        if self.address and not self._skip_address and not main_only:
             host, _, port = self.address.partition(":")
-            return host, int(port or TCP_PORT)
+            return host, int(port or TCP_PORT), False
+        self._skip_address = False
+        found = None
+        end = time.monotonic() + 2
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            s.settimeout(2)
             s.sendto(json.dumps({"type": "discover", "name": self.name}).encode(),
                      ("255.255.255.255", DISCOVERY_PORT))
-            data, addr = s.recvfrom(2048)
-            reply = json.loads(data)
-            if reply.get("type") == "center":
-                return addr[0], int(reply.get("tcp", TCP_PORT))
-        except (OSError, ValueError):
-            return None
+            while (left := end - time.monotonic()) > 0:
+                s.settimeout(left)
+                data, addr = s.recvfrom(2048)
+                try:
+                    reply = json.loads(data)
+                    if reply.get("type") != "center":
+                        continue
+                    port = int(reply.get("tcp", TCP_PORT))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if not reply.get("backup"):
+                    return addr[0], port, False
+                if found is None and not main_only:     # chwila dla Kiosk Center
+                    found = (addr[0], port, True)
+                    end = min(end, time.monotonic() + 1)
+        except OSError:
+            pass
         finally:
             s.close()
-        return None
+        return found
 
     def _run(self):
         delay = 3
         while not self._stop.is_set():
+            self._wake.clear()
             target = self._discover()
             if target:
                 try:
                     self._session(*target)
                     delay = 3
                 except Exception as e:      # noqa: BLE001
+                    if self.online:         # połączenie było i się zerwało
+                        delay = 3
+                    elif self.address:
+                        self._skip_address = True
                     Logger.info(f"Centrum: {target[0]}: {e}")
                 self._close()
-            self._stop.wait(delay)
-            delay = min(delay * 2, 60)
+            if self._wake.wait(delay):
+                delay = 3
+            else:
+                delay = min(delay * 2, 60)
 
-    def _session(self, host, port):
+    def _session(self, host, port, backup=False):
         sock = socket.create_connection((host, port), timeout=10)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
         sock.settimeout(PING_SECONDS * 2)
@@ -144,8 +189,11 @@ class CenterLink:
             raise ConnectionError(f"centrum odpowiedziało {header.get('type')}")
         self.tablet = header.get("tablet", {})
         self._apply_center_config(header)
-        self.connected = True
-        Logger.info(f"Centrum: połączono z {host}:{port} jako {self.tablet.get('name')}")
+        self.backup = backup
+        self.online = True
+        self.connected = not backup
+        Logger.info(f"Centrum: połączono z {host}:{port} jako {self.tablet.get('name')}"
+                    + (" (zastępczy serwer gier)" if backup else ""))
         self._dispatch(header, None)
         Clock.schedule_once(lambda _dt: self.send_status(), 1)
         while not self._stop.is_set():
@@ -202,15 +250,23 @@ class CenterLink:
     def _writer(self):
         """Kolejka ramek i ping co PING_SECONDS s - niezależnie od innych ramek (status nie
         dostaje odpowiedzi, a odbiór uznaje ciszę dłuższą niż 2 * PING_SECONDS za zerwanie)."""
-        last_ping = time.monotonic()
+        last_ping = last_main = time.monotonic()
         while not self._stop.is_set():
             try:
                 item = self._out.get(timeout=5)
             except queue.Empty:
                 item = None
-            if not self.connected or self._sock is None:
-                last_ping = time.monotonic()
+            if not self.online or self._sock is None:
+                last_ping = last_main = time.monotonic()
                 continue
+            if self.backup and not item and not self.game_busy() \
+                    and time.monotonic() - last_main >= MAIN_SECONDS:
+                last_main = time.monotonic()
+                if self._discover(main_only=True):
+                    Logger.info("Centrum: wróciło Kiosk Center - przełączam")
+                    self._wake.set()
+                    self._close()
+                    continue
             frames = [item] if item else []
             if time.monotonic() - last_ping >= PING_SECONDS:
                 frames.append(({"type": "ping"}, None))
@@ -223,14 +279,16 @@ class CenterLink:
                 self._close()
 
     def _close(self):
-        was = self.connected
-        self.connected = False
+        was = self.online
+        self.connected = self.online = self.backup = False
         sock, self._sock = self._sock, None
         if sock is not None:
-            try:
-                sock.close()
-            except OSError:
-                pass
+            # samo close() nie zrywa połączenia, dopóki wątek odbioru czyta z makefile()
+            for action in (lambda: sock.shutdown(socket.SHUT_RDWR), sock.close):
+                try:
+                    action()
+                except OSError:
+                    pass
         if was:
             Logger.info("Centrum: rozłączono")
             # obsługa w wątku interfejsu, np. czyszczenie danych przysłanych przez centrum
