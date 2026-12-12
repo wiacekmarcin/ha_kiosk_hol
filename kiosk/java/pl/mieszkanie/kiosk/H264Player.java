@@ -30,10 +30,11 @@ import java.nio.charset.StandardCharsets;
  *
  * Protokół (ScreenService w ekran_na_tablety): "GET /h264", odpowiedź "EKRAN264 1\n",
  * potem wiadomości [typ:1][czas_us:8][długość:4][dane]: 1 - konfiguracja (szerokość,
- * wysokość, SPS+PPS), 2 - klatka kluczowa, 3 - zwykła klatka.
+ * wysokość, SPS+PPS), 2 - klatka kluczowa, 3 - zwykła klatka, 4 - znak życia (obraz na
+ * telefonie stoi, nie ma nowych klatek). Dotyk jest pochłaniany bez reakcji.
  *
  * Python (kiosk/screencast.py) wywołuje start/stop i co chwilę odpytuje getState(),
- * isTouched() i getFrames() - bez wywołań zwrotnych przez JNI.
+ * getFrames() - bez wywołań zwrotnych przez JNI.
  */
 public class H264Player {
     private static final String TAG = "OdbiorObrazu";
@@ -42,7 +43,6 @@ public class H264Player {
     private SurfaceView view;
     private volatile Surface surface;
     private volatile boolean running;
-    private volatile boolean touched;
     private volatile String state = "idle";
     private volatile int frames;
     private volatile int videoW;
@@ -56,10 +56,6 @@ public class H264Player {
 
     public String getState() {
         return state;
-    }
-
-    public boolean isTouched() {
-        return touched;
     }
 
     public int getFrames() {
@@ -77,7 +73,6 @@ public class H264Player {
     public void start(final String host, final int port) {
         stop();
         running = true;
-        touched = false;
         frames = 0;
         state = "connecting";
         activity.runOnUiThread(new Runnable() {
@@ -124,9 +119,6 @@ public class H264Player {
         View.OnTouchListener touch = new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent e) {
-                if (e.getAction() == MotionEvent.ACTION_UP) {
-                    touched = true;
-                }
                 return true;
             }
         };
@@ -209,7 +201,7 @@ public class H264Player {
                 in.readFully(data);
                 if (type == 1) {
                     configure(data);
-                } else if (decoder != null) {
+                } else if (decoder != null && (type == 2 || type == 3)) {
                     feed(data, pts);
                     drainOutput(info);
                 }

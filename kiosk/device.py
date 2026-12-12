@@ -81,8 +81,24 @@ def brightness() -> int:
     return 100
 
 
+_hold = None                    # stała jasność (podgląd obrazu z telefonu) albo None
+
+
+def hold_brightness(percent):
+    """Stała jasność okna (1-100) mimo suwaka i czujnika światła; None - koniec, wraca
+    jasność ustawiona w międzyczasie."""
+    global _hold
+    if percent is None and _hold is None:
+        return
+    _hold = None if percent is None else _clamp(percent, 1, 100)
+    from kiosk.screensaver import set_brightness as set_window_brightness
+    set_window_brightness(window_brightness())
+
+
 def window_brightness():
     """Jasność okna 0.01-1.0 dla ekranu wybudzonego; None = systemowa."""
+    if _hold is not None:
+        return _hold / 100
     return None if _brightness is None else _brightness / 100
 
 
@@ -93,7 +109,7 @@ def set_brightness(percent):
     _brightness = _clamp(percent, 1, 100)
     from kivy.app import App
     saver = getattr(App.get_running_app(), "screensaver", None)
-    if saver is not None and saver.blanked:
+    if _hold is not None or (saver is not None and saver.blanked):
         return
     from kiosk.screensaver import set_brightness as set_window_brightness
     set_window_brightness(window_brightness())

@@ -9,8 +9,11 @@ Tablet nasłuchuje dopiero po wejściu na ekran "Odbiór obrazu" i przestaje po 
 Gdy rozgłoszenie nie dociera (sieć blokuje broadcast), co PROBE_SECONDS próbuje bramy
 sieci Wi-Fi - w hotspocie bramą jest telefon. Wideo dekoduje i wyświetla sprzętowo klasa
 Java pl.mieszkanie.kiosk.H264Player (kiosk/java, android.add_src w buildozer.spec) - na
-pełnym ekranie nad oknem Kivy; Python odpytuje jej stan co POLL_SECONDS. Dotknięcie
-ekranu kończy odbiór. W trakcie odbioru wygaszacz nie wygasza ekranu.
+pełnym ekranie nad oknem Kivy; Python odpytuje jej stan co POLL_SECONDS.
+
+W trakcie odbioru dotyk jest ignorowany (wychodzi się klawiszem Wstecz tabletu), jasność
+stoi na stałym poziomie (device.hold_brightness), a wygaszacz nie działa. Dopiero gdy obrazu
+nie ma od TOUCH_AFTER_SECONDS, ekran oczekiwania zamyka też dotknięcie.
 Na komputerze (bez Androida) ekran pokazuje tylko, że telefon został znaleziony.
 """
 import json
@@ -20,6 +23,7 @@ import time
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.logger import Logger
 from kivy.properties import BooleanProperty, StringProperty
 from kivy.uix.screenmanager import Screen
@@ -30,7 +34,9 @@ BEACON_APP = "ekran"
 DEFAULT_PORT = 8090
 PROBE_SECONDS = 3.0             # co ile próba bramy sieci, gdy brak rozgłoszenia
 POLL_SECONDS = 0.25             # co ile stan odtwarzacza
-AWAKE_SECONDS = 15.0            # co ile odbiór zgłasza aktywność wygaszaczowi
+MIN_BRIGHTNESS = 50             # % - jasność podglądu: bieżąca, ale nie mniej niż tyle
+TOUCH_AFTER_SECONDS = 3.0       # tyle po końcu obrazu dotyk jest jeszcze ignorowany
+KEY_BACK = 27
 NO_VIDEO_SECONDS = 12.0         # połączono, ale bez obrazu - ponowne szukanie telefonu
 
 
@@ -125,7 +131,15 @@ class Finder:
         last_probe = 0.0
         while not self._stop.is_set():
             if not self._searching.is_set():
-                self._stop.wait(0.3)
+                # zaległe rozgłoszenia do kosza - inaczej po końcu udostępniania tablet
+                # czytałby je jeszcze minutami i łączył się z telefonem, który już nie nadaje
+                try:
+                    if sock is None:
+                        self._stop.wait(0.3)
+                    else:
+                        sock.recvfrom(2048)
+                except OSError:
+                    self._stop.wait(0.05)
                 continue
             found = None
             if sock is not None:
@@ -175,7 +189,7 @@ class CastScreen(Screen):
                "Na telefonie otwórz aplikację „Ekran na tablety”\n"
                "i naciśnij „Udostępniaj”.\n"
                "Telefon i tablet muszą być w tej samej sieci Wi-Fi.\n\n"
-               "Dotknij ekranu, aby wrócić.")
+               "Aby wrócić, naciśnij Wstecz albo dotknij ekranu.")
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -184,19 +198,21 @@ class CastScreen(Screen):
         self._poll = None
         self._phone = ""
         self._connected_at = 0.0
-        self._last_awake = 0.0
-        self._last_frames = 0
+        self._ended_at = 0.0
         self.status = self.WAITING
 
     # --- wejście i wyjście -----------------------------------------------------------------
     def on_enter(self, *_):
         self.receiving = False
+        self._ended_at = 0.0
         self.status = self.WAITING
+        Window.bind(on_key_down=self._on_key)       # ostatnio dodane dostaje klawisz pierwsze
         self._finder = Finder(self._on_found)
         self._finder.start()
         Logger.info("Odbiór obrazu: nasłuch włączony")
 
     def on_leave(self, *_):
+        Window.unbind(on_key_down=self._on_key)
         self._stop_player()
         if self._finder is not None:
             self._finder.stop()
@@ -205,10 +221,33 @@ class CastScreen(Screen):
         self.receiving = False
 
     def on_touch_down(self, touch):
-        if self.collide_point(*touch.pos):
+        if not self.collide_point(*touch.pos):
+            return super().on_touch_down(touch)
+        if not self.receiving and self._player_idle() \
+                and time.monotonic() - self._ended_at > TOUCH_AFTER_SECONDS:
             self.leave()
-            return True
-        return super().on_touch_down(touch)
+        return True
+
+    def _player_idle(self) -> bool:
+        return self._poll is None
+
+    def _on_key(self, _window, key, *_args):
+        if key != KEY_BACK:
+            return False
+        Logger.info("Odbiór obrazu: Wstecz")
+        self.leave()
+        return True
+
+    def on_receiving(self, *_):
+        """Podgląd: stała jasność i bez wygaszania; koniec obrazu - wszystko po staremu."""
+        from kiosk import device
+        saver = getattr(App.get_running_app(), "screensaver", None)
+        if saver is not None:
+            saver.inhibit = self.receiving
+            saver.activity()
+        device.hold_brightness(max(device.brightness(), MIN_BRIGHTNESS) if self.receiving else None)
+        if not self.receiving:
+            self._ended_at = time.monotonic()
 
     def leave(self):
         App.get_running_app().nav(self.exit_target)
@@ -233,7 +272,6 @@ class CastScreen(Screen):
             return
         self.status = f"Łączę z: {name}"
         self._connected_at = time.monotonic()
-        self._last_frames = 0
         if self._poll is None:
             self._poll = Clock.schedule_interval(self._check_player, POLL_SECONDS)
 
@@ -241,21 +279,12 @@ class CastScreen(Screen):
         p = self._player
         if p is None:
             return
-        if p.isTouched():
-            self.leave()
-            return
         state = p.getState()
         frames = p.getFrames()
         now = time.monotonic()
         if state == "playing":
             self.receiving = True
             self.status = f"Obraz z: {self._phone}"
-            if frames != self._last_frames and now - self._last_awake > AWAKE_SECONDS:
-                self._last_awake = now
-                saver = getattr(App.get_running_app(), "screensaver", None)
-                if saver is not None and hasattr(saver, "activity"):
-                    saver.activity()
-            self._last_frames = frames
         elif state == "ended" or (state != "playing" and now - self._connected_at > NO_VIDEO_SECONDS):
             Logger.info(f"Odbiór obrazu: koniec ({state}, klatek {frames})")
             self._stop_player()

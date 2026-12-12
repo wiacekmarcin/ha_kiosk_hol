@@ -72,6 +72,7 @@ class ScreenSaver:
         self.minutes = DEFAULT_MINUTES
         self.motion_wake = True
         self.blanked = False
+        self.inhibit = False            # bez wygaszania (podgląd obrazu z telefonu)
         self._last_activity = time.monotonic()
         self._overlay = None
         self._camera = None
@@ -126,9 +127,9 @@ class ScreenSaver:
 
     # --- wygaszanie / budzenie --------------------------------------------------------
     def blank(self):
-        if self.blanked:
+        if self.blanked or self.inhibit:
             return
-        Logger.info("Ekran: wygaszanie po bezczynności")
+        Logger.info("Ekran: wygaszanie")
         self.blanked = True
         from kivy.uix.modalview import ModalView
         for w in list(Window.children):          # otwarte okna nie wiszą do rana
